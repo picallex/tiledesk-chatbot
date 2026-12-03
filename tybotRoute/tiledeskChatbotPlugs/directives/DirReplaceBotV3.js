@@ -57,7 +57,18 @@ class DirReplaceBotV3 {
     blockName = filler.fill(blockName, variables);
 
     let data = {};
-    if (useSlug && useSlug === true) {
+    if (action.departmentId) {
+      // PicallEx targets a department, not a bot: its id_bot changes when the department's bot is
+      // replaced or restored, so it is read when the jump runs instead of being stored in the flow.
+      const departmentBotId = await this.botOfDepartment(action.departmentId);
+      if (!departmentBotId) {
+        this.logger.error("[Replace Bot] Department " + action.departmentId + " has no bot");
+        winston.warn("(DirReplaceBotV3) Department without bot: " + action.departmentId);
+        callback();
+        return;
+      }
+      data.id = departmentBotId;
+    } else if (useSlug && useSlug === true) {
       data.slug = botSlug;
     } else {
       data.id = botId;
@@ -107,6 +118,27 @@ class DirReplaceBotV3 {
         }
       }
     )
+  }
+
+  botOfDepartment(departmentId) {
+    const HTTPREQUEST = {
+      url: this.API_ENDPOINT + "/" + this.context.projectId + "/departments/" + departmentId,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'JWT ' + this.context.token
+      },
+      method: 'GET'
+    }
+    return new Promise((resolve) => {
+      httpUtils.request(HTTPREQUEST, (err, department) => {
+        if (err || !department) {
+          winston.error("(DirReplaceBotV3) error getting department " + departmentId + ": " + err?.message);
+          resolve(null);
+          return;
+        }
+        resolve(department.id_bot || null);
+      });
+    });
   }
 
 }
