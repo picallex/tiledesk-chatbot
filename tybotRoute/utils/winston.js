@@ -17,6 +17,7 @@ var injectContext = winston.format(function (info) {
   var ctx = getContext();
   if (ctx) {
     if (ctx.bot_id) info.bot_id = ctx.bot_id;
+    if (ctx.bot_name) info.bot_name = ctx.bot_name;
     if (ctx.project_id) info.project_id = ctx.project_id;
     if (ctx.execution_id) info.execution_id = ctx.execution_id;
     if (ctx.request_id) info.request_id = ctx.request_id;

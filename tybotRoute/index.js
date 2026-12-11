@@ -106,6 +106,7 @@ async function resumeFlowExecution(doc) {
   if (bot.root_id) {
     logContext.setContext({ bot_id: String(bot.root_id) });
   }
+  if (bot.name) logContext.setContext({ bot_name: bot.name });
   // NOTE: an earlier version of this code refused to resume when
   // `bot.trashed === true`, on the theory that trashed bots were the
   // source of poison-pill resumes that hung the supervisor. That theory
@@ -222,6 +223,7 @@ router.post('/ext/:botid', async (req, res) => {
   if (bot && bot.root_id) {
     logContext.setContext({ bot_id: String(bot.root_id) });
   }
+  if (bot && bot.name) logContext.setContext({ bot_name: bot.name });
 
   let intentsMachine;
   let backupMachine;
@@ -395,6 +397,7 @@ router.post('/exec/:botid', async (req, res) => {
   if (bot && bot.root_id) {
     logContext.setContext({ bot_id: String(bot.root_id) });
   }
+  if (bot && bot.name) logContext.setContext({ bot_name: bot.name });
 
   let intentsMachine;
   let backupMachine;
@@ -698,6 +701,12 @@ router.post('/block/:project_id/:bot_id/:block_id', async (req, res) => {
   const body = req.body;
 
   winston.verbose("(tybotRoute) POST /block/:project_id/:bot_id/:block_id called");
+  logContext.enterWith({
+    project_id: project_id,
+    bot_id: bot_id,
+    block: "webhook:" + block_id,
+    request_id: req.body && req.body.preloaded_request_id,
+  });
   winston.debug("(tybotRoute) POST /block/:project_id/:bot_id/:block_id req.body: ", body);
 
   const async = body.async;
