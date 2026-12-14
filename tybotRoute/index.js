@@ -793,6 +793,8 @@ router.post('/block/:project_id/:bot_id/:block_id', async (req, res) => {
         let status = json.status ? json.status : 200;
         winston.debug("Web response status: " + status);
 
+        // tiledesk-server logs a 4xx carrying this header as warn: the flow chose it, nothing broke.
+        res.set("X-Flow-Response", "web-response");
         return res.status(status).send(json.payload);
       }
       await tdcache.subscribe(topic, listener);
