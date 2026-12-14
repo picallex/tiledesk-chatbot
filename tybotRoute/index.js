@@ -808,11 +808,14 @@ router.post('/block/:project_id/:bot_id/:block_id', async (req, res) => {
           const params = await TiledeskChatbot.allParametersStatic(tdcache, request_id);
           flowError = params && params.flowError;
         } catch (e) { /* best effort */ }
-        winston.error(`(tybotRoute) Sync webhook produced no response within ${SYNC_TIMEOUT_MS}ms for ${request_id}. flowError=${flowError}`);
+        // Automations hang up after a few seconds and the flow keeps running: without a flowError it is only slow.
+        const level = flowError ? "error" : "warn";
+        winston.log(level, `(tybotRoute) Sync webhook produced no response within ${SYNC_TIMEOUT_MS}ms for ${request_id}. flowError=${flowError}`);
         return res.status(502).send({
           success: false,
           error: 'flow_no_response',
-          message: flowError || `No response produced by the flow within ${SYNC_TIMEOUT_MS}ms`
+          message: flowError || `No response produced by the flow within ${SYNC_TIMEOUT_MS}ms`,
+          flowError: flowError || null
         });
       }, SYNC_TIMEOUT_MS);
 
