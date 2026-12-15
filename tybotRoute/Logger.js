@@ -1,4 +1,5 @@
 let { Publisher } = require("@tiledesk/tiledesk-multi-worker");
+const { redact } = require("./utils/redact");
 
 const FLOW_LOGS_ENABLED = process.env.FLOW_LOGS_ENABLED;
 const AMQP_MANAGER_URL = process.env.AMQP_MANAGER_URL;
@@ -96,10 +97,15 @@ class Logger {
         return;
     }
 
+    // Flow logs reach the editor: an axios error passed whole would expose its x-api-key / Authorization headers.
     formatLog(args) {
         return args
-            .map(arg => (typeof arg === "object" ? JSON.stringify(arg, null, 2) : arg))
+            .map(arg => (typeof arg === "object" ? JSON.stringify(redact(this.plain(arg)), null, 2) : redact(arg)))
             .join(" ")
+    }
+
+    plain(arg) {
+        return arg !== null && typeof arg.toJSON === "function" ? arg.toJSON() : arg;
     }
 
     // Substitute methods with empty function if flow flogs are disabled
