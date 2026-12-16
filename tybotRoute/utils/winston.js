@@ -8,6 +8,7 @@ var appRoot = require('app-root-path');
 var winston = require('winston');
 var { getContext } = require('./logContext');
 var { safePreview, isStackOverflow } = require('./payloadInspect');
+var { redactInfo } = require('./redact');
 var level = process.env.LOG_LEVEL || "info";
 
 // Merge the per-execution context (bot/project/execution ids + current
@@ -25,6 +26,9 @@ var injectContext = winston.format(function (info) {
   }
   return info;
 });
+
+// Call sites pass whole axios errors: their config and raw request carry the x-api-key and Authorization headers.
+var redactSecrets = winston.format(redactInfo);
 
 var options = {
   file: {
@@ -48,7 +52,8 @@ var options = {
   },
 };
 
-let logger = winston.createLogger({    
+let logger = winston.createLogger({
+  format: redactSecrets(),
   transports: [
    new (winston.transports.Console)(options.console),
    new (winston.transports.File)(options.file),
