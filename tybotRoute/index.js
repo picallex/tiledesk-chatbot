@@ -59,6 +59,11 @@ let flowSupervisor = null;
  * caches). The serialisable bits (directives, supportRequest, message)
  * come straight from `doc.snapshot`.
  */
+async function setProjectNameContext(botsDS) {
+  const name = botsDS.getProjectNameCache ? await botsDS.getProjectNameCache(tdcache) : null;
+  if (name) logContext.setContext({ project_name: name });
+}
+
 async function resumeFlowExecution(doc) {
   const { bot_id, project_id, token, snapshot } = doc;
   const { message, reply, supportRequest, directives, parameters } = snapshot;
@@ -107,6 +112,7 @@ async function resumeFlowExecution(doc) {
     logContext.setContext({ bot_id: String(bot.root_id) });
   }
   if (bot.name) logContext.setContext({ bot_name: bot.name });
+  await setProjectNameContext(botsDS);
   // NOTE: an earlier version of this code refused to resume when
   // `bot.trashed === true`, on the theory that trashed bots were the
   // source of poison-pill resumes that hung the supervisor. That theory
@@ -224,6 +230,7 @@ router.post('/ext/:botid', async (req, res) => {
     logContext.setContext({ bot_id: String(bot.root_id) });
   }
   if (bot && bot.name) logContext.setContext({ bot_name: bot.name });
+  await setProjectNameContext(botsDS);
 
   let intentsMachine;
   let backupMachine;
@@ -398,6 +405,7 @@ router.post('/exec/:botid', async (req, res) => {
     logContext.setContext({ bot_id: String(bot.root_id) });
   }
   if (bot && bot.name) logContext.setContext({ bot_name: bot.name });
+  await setProjectNameContext(botsDS);
 
   let intentsMachine;
   let backupMachine;
