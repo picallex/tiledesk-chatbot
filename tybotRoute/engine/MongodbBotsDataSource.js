@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 let Faq = require('../models/faq');
 let Faq_kb = require('../models/faq_kb');
 const winston = require('../utils/winston');
@@ -51,6 +52,28 @@ class MongodbBotsDataSource {
       winston.debug("(MongodbBotsDataSource) bot found in datasource: ", bot);
     }
     return bot;
+  }
+
+  // Only for the log context: on failure the logs keep the project_id alone.
+  async getProjectNameCache(tdcache) {
+    const cacheKey = "tybot:project_name:" + this.projectId;
+    try {
+      const cached = tdcache ? await tdcache.get(cacheKey) : null;
+      if (cached) {
+        return cached;
+      }
+      const project = await mongoose.connection.db.collection('projects')
+        .findOne({ _id: new mongoose.Types.ObjectId(this.projectId) }, { projection: { name: 1 } });
+      const name = project && project.name ? String(project.name) : null;
+      if (name && tdcache) {
+        await tdcache.set(cacheKey, name);
+      }
+      return name;
+    }
+    catch (err) {
+      winston.debug("(MongodbBotsDataSource) project name not available: " + err.message);
+      return null;
+    }
   }
 
   /**
