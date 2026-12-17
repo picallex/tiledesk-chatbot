@@ -260,7 +260,10 @@ class TiledeskExpression {
             res = vm.run(`let $data = this;${expression}`);
         }
         catch (err) {
-            winston.error("(TiledeskExpression) evaluateJavascriptExpression error: " + err.message + " - while evaluating the following expression: '" + expression + "'");
+            // Un dato que el flujo no recibió (result.orders[0] sin órdenes) es esperable y la condición queda
+            // falsa; un error de sintaxis o de otro tipo sí es un bug del flujo o del emisor.
+            const missingData = err.name === 'TypeError' && /^Cannot read properties of (undefined|null)/.test(err.message);
+            winston[missingData ? 'warn' : 'error']("(TiledeskExpression) evaluateJavascriptExpression error: " + err.message + " - while evaluating the following expression: '" + expression + "'");
         }
         return res;
     }
