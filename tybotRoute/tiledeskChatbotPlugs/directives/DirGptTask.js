@@ -138,10 +138,12 @@ class DirGptTask {
 
     if (!key) {
       this.logger.error("[ChatGPT Task] OpenAI key is mandatory");
-      winston.error("(DirGptTask) gptkey is mandatory");
+      this.#alertLlmKeyProblem("missing");
       await this.#assignAttributes(action, answer);
+      // flowError se guarda siempre: Probar (en vivo) lo lee para avisar la causa.
+      await this.chatbot.addParameter("flowError", "GPT Error: gpt apikey is undefined");
+      await this.chatbot.addParameter("flowErrorAt", String(Date.now())); // Probar distingue la falla de este turno de una vieja
       if (falseIntent) {
-        await this.chatbot.addParameter("flowError", "GPT Error: gpt apikey is undefined");
         await this.#executeCondition(false, trueIntent, trueIntentAttributes, falseIntent, falseIntentAttributes);
         callback(true);
         return;
@@ -211,9 +213,14 @@ class DirGptTask {
           winston.debug("(DirGptTask) openai err: ", err);
           winston.debug("(DirGptTask) openai err: " + err.response?.data?.error?.message);
           this.logger.error("[ChatGPT Task] Completions error: ", err.response?.data?.error?.message);
+          if (DirGptTask.isRejectedKey(err)) {
+            this.#alertLlmKeyProblem("rejected", err.response?.data?.error?.code);
+          }
           await this.#assignAttributes(action, answer);
+          // flowError se guarda siempre: Probar (en vivo) lo lee para avisar la causa.
+          await this.chatbot.addParameter("flowError", "GPT Error: " + err.response?.data?.error?.message);
+          await this.chatbot.addParameter("flowErrorAt", String(Date.now()));
           if (falseIntent) {
-            await this.chatbot.addParameter("flowError", "GPT Error: " + err.response?.data?.error?.message);
             await this.#executeCondition(false, trueIntent, trueIntentAttributes, falseIntent, falseIntentAttributes);
             callback(true);
             return;
@@ -251,6 +258,30 @@ class DirGptTask {
       }
     )
 
+  }
+
+  /** OpenAI rechazó la credencial: key inválida, vencida, revocada o de una cuenta dada de baja. */
+  static isRejectedKey(err) {
+    const data = err && err.response && err.response.data && err.response.data.error;
+    const code = data && data.code;
+    return (err && err.response && err.response.status === 401) ||
+      code === 'invalid_api_key' || code === 'account_deactivated';
+  }
+
+  /**
+   * Aviso a #pcx-bots-info (Vector manda a Slack los logs level:error del
+   * chatbot, con un límite de uno cada 10 min por mensaje). Sin la key: solo
+   * el motivo y dónde mirar. El proyecto sale del contexto del log.
+   */
+  #alertLlmKeyProblem(kind, code) {
+    const motivo = kind === 'missing'
+      ? 'el proyecto no tiene API key de OpenAI (ni integración openai, ni kbsettings, ni GPTKEY)'
+      : 'OpenAI rechazó la API key del proyecto' + (code ? ' (' + code + ')' : '');
+    winston.error('[LLM key] ' + motivo + ' - gpt_task sin respuesta. Revisar la integración openai del proyecto (la copia del proveedor 187 de PicallEx)', {
+      evt: 'llm_key',
+      llm_key_problem: kind,
+      project_id: this.projectId
+    });
   }
 
   async convertToJson(data) {
