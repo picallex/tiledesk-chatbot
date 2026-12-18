@@ -142,6 +142,7 @@ class DirGptTask {
       await this.#assignAttributes(action, answer);
       // flowError se guarda siempre: Probar (en vivo) lo lee para avisar la causa.
       await this.chatbot.addParameter("flowError", "GPT Error: gpt apikey is undefined");
+      await this.chatbot.addParameter("flowErrorAt", String(Date.now())); // Probar distingue la falla de este turno de una vieja
       if (falseIntent) {
         await this.#executeCondition(false, trueIntent, trueIntentAttributes, falseIntent, falseIntentAttributes);
         callback(true);
@@ -218,6 +219,7 @@ class DirGptTask {
           await this.#assignAttributes(action, answer);
           // flowError se guarda siempre: Probar (en vivo) lo lee para avisar la causa.
           await this.chatbot.addParameter("flowError", "GPT Error: " + err.response?.data?.error?.message);
+          await this.chatbot.addParameter("flowErrorAt", String(Date.now()));
           if (falseIntent) {
             await this.#executeCondition(false, trueIntent, trueIntentAttributes, falseIntent, falseIntentAttributes);
             callback(true);
