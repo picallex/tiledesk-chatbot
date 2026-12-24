@@ -99,6 +99,7 @@ class TiledeskChatbot {
         winston.debug("(TiledeskChatbot) Locked intent. Got faqs: ", faq);
         let reply;
         if (faq) {
+          await this.recoverStaleLockedAction(faq);
           reply = await this.execIntent(faq, message, lead);//, bot);
         }
         else {
@@ -530,6 +531,27 @@ class TiledeskChatbot {
     }
   }
   
+  // Republishing a flow regenerates every _tdActionId, so the lock can point to an action the block no
+  // longer has and DirectivesChatbotPlug would skip all of its actions, leaving the session mute.
+  async recoverStaleLockedAction(faq) {
+    const locked_action_id = await this.currentLockedAction(this.requestId);
+    const actions = Array.isArray(faq.actions) ? faq.actions : [];
+    if (!locked_action_id || actions.some((action) => action && action._tdActionId === locked_action_id)) {
+      return;
+    }
+    const log = "request_id: " + this.requestId + " bot_id: " + this.botId + " intent: " + faq.intent_display_name
+      + " stale action: " + locked_action_id;
+    const captures = actions.filter((action) => action && action._tdActionType === "capture_user_reply" && action._tdActionId);
+    if (captures.length === 1) {
+      await this.lockAction(this.requestId, captures[0]._tdActionId);
+      winston.warn("(TiledeskChatbot) Stale locked action recovered on the block capture. " + log);
+      return;
+    }
+    // Without a single capture there is no safe resume point: rerun the block from its first action.
+    await this.unlockAction(this.requestId);
+    winston.warn("(TiledeskChatbot) Stale locked action released, the block runs again. " + log);
+  }
+
   async unlockAction(requestId) {
     await this.tdcache.del("tilebot:requests:"  + requestId + ":action:locked");
   }
