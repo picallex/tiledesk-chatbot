@@ -73,7 +73,6 @@ const CRM_LABELS = [
 
 const READ_METHODS = ['GET', 'HEAD'];
 const AI_AGENT_RUN = /^\/v1\/api\/bots\/ai-agents\/[0-9a-f-]{36}\/run\/?$/i;
-const DIFY_CHAT = /^\/v1\/chat-messages\/?$/i;
 const SIMULATED_STATUS = 200;
 
 function crmHosts() {
@@ -86,10 +85,6 @@ function crmHosts() {
   return hosts;
 }
 
-function aiHosts() {
-  return (process.env.BOT_TEST_AI_HOSTS || '').split(',').map((host) => host.trim()).filter(Boolean);
-}
-
 function parseUrl(url) {
   try {
     return new URL(url);
@@ -99,13 +94,10 @@ function parseUrl(url) {
 }
 
 function isAllowedRequest(method, url) {
-  if (!url) {
+  if (!url || !crmHosts().includes(url.host)) {
     return false;
   }
-  if (crmHosts().includes(url.host)) {
-    return READ_METHODS.includes(method) || (method === 'POST' && AI_AGENT_RUN.test(url.pathname));
-  }
-  return method === 'POST' && aiHosts().includes(url.host) && DIFY_CHAT.test(url.pathname);
+  return READ_METHODS.includes(method) || (method === 'POST' && AI_AGENT_RUN.test(url.pathname));
 }
 
 function requestLabel(method, url) {

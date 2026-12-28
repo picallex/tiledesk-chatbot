@@ -41,13 +41,11 @@ describe('Bot test mode', function () {
     originals.trace = FlowTraceStore.shouldTrace;
     originals.send = tilebotService.sendMessageToBot;
     originals.crm = process.env.PICALLEX_ENDPOINT;
-    originals.ai = process.env.BOT_TEST_AI_HOSTS;
     TiledeskChatbot.allParametersStatic = async () => ({ ...params });
     TiledeskChatbot.addParameterStatic = async (cache, requestId, key, value) => { params[key] = value; };
     TiledeskChatbot.checkStep = async () => ({ error: null });
     tilebotService.sendMessageToBot = (message, botId, callback) => { jumps.push(message.payload); callback(); };
     FlowTraceStore.shouldTrace = () => false;
-    delete process.env.BOT_TEST_AI_HOSTS;
   });
 
   afterEach(function () {
@@ -56,10 +54,8 @@ describe('Bot test mode', function () {
     TiledeskChatbot.checkStep = originals.step;
     tilebotService.sendMessageToBot = originals.send;
     FlowTraceStore.shouldTrace = originals.trace;
-    for (const [name, value] of [['PICALLEX_ENDPOINT', originals.crm], ['BOT_TEST_AI_HOSTS', originals.ai]]) {
-      if (value === undefined) delete process.env[name];
-      else process.env[name] = value;
-    }
+    if (originals.crm === undefined) delete process.env.PICALLEX_ENDPOINT;
+    else process.env.PICALLEX_ENDPOINT = originals.crm;
     tiledesk.server.close();
     external.server.close();
   });
@@ -130,13 +126,9 @@ describe('Bot test mode', function () {
     assert.deepStrictEqual(external.hits, []);
   });
 
-  it('runs Dify only on the configured hosts', async function () {
-    const chat = () => request('POST', `${external.url}/v1/chat-messages`);
-    await run([chat()]);
-    assert.strictEqual(external.hits.length, 0);
-    process.env.BOT_TEST_AI_HOSTS = new URL(external.url).host;
-    await run([chat()]);
-    assert.strictEqual(external.hits.length, 1);
+  it('simulates Dify: nothing in the engine tells its host from any other', async function () {
+    await run([request('POST', `${external.url}/v1/chat-messages`)]);
+    assert.deepStrictEqual(external.hits, []);
   });
 
   it('ends the test when the bot hands over the conversation', async function () {
