@@ -17,6 +17,7 @@ const { DirClose } = require('./directives/DirClose');
 const { DirFireTiledeskEvent } = require('./directives/DirFireTiledeskEvent');
 const { DirSendEmail } = require('./directives/DirSendEmail');
 const { Directives } = require('./directives/Directives');
+const { BotTestMode, isBotTest } = require('./BotTestMode');
 const { DirDeleteVariable } = require('./directives/DirDeleteVariable');
 const { DirIfOpenHours } = require('./directives/DirIfOpenHours');
 const { DirAssignFromFunction } = require('./directives/DirAssignFromFunction');
@@ -570,6 +571,25 @@ class DirectivesChatbotPlug {
       await this._traceEnd(trace, { status: 'skipped', result: { no_handler: true } });
       const next_dir = await this.nextDirective(this.directives);
       return this.process(next_dir);
+    }
+
+    // Test conversations never reach the handlers with effects. This is the only
+    // place every directive goes through, so the check cannot be skipped.
+    if (isBotTest(this.supportRequest)) {
+      const testMode = new BotTestMode(context);
+      const simulation = await testMode.simulationFor(directive_name, directive);
+      if (simulation) {
+        return testMode.simulate(directive, simulation, async (stop) => {
+          await this._traceEnd(trace, { status: 'skipped', result: { simulated: true } });
+          if (stop) {
+            await this._traceEndRun('completed');
+            return this.theend();
+          }
+          const next_dir = await this.nextDirective(this.directives);
+          return this.process(next_dir);
+        });
+      }
+      directive = testMode.withoutExternalTools(directive);
     }
 
     const handler = new HandlerClass(context);
