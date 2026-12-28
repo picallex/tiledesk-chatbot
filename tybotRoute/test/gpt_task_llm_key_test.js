@@ -1,6 +1,7 @@
 // La key de OpenAI que falta o rechazan: el paso gpt_task avisa a #pcx-bots-info
 // (via winston.error, que Vector manda a Slack) y deja la causa en flowError.
 const assert = require('assert');
+const http = require('http');
 const path = require('path');
 const root = path.join(__dirname, '..');
 
@@ -73,6 +74,51 @@ describe('DirGptTask: problemas con la API key de OpenAI', function () {
   it('no loguea el valor de la key', async function () {
     await run();
     assert.ok(!JSON.stringify(alerts).includes('sk-proj-FAKE'));
+  });
+
+  it('incluye el motivo de OpenAI en el aviso', async function () {
+    openai.err = { response: { status: 401, data: { error: { code: 'missing_scope', message: 'Missing scopes: model.request.' } } } };
+    await run();
+    const alert = alerts.find((a) => a.meta && a.meta.evt === 'llm_key');
+    assert.strictEqual(alert.meta.error_code, 'missing_scope');
+    assert.strictEqual(alert.meta.error_message, 'Missing scopes: model.request.');
+  });
+
+  describe('contra una API que responde de verdad', function () {
+    let server, warnings, originalWarn, status;
+
+    beforeEach(async function () {
+      warnings = [];
+      originalWarn = winston.warn;
+      winston.warn = (message, meta) => warnings.push({ message, meta });
+      httpUtils.request = originals.request;
+      server = http.createServer((req, res) => {
+        res.writeHead(status, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: { code: status === 401 ? 'missing_scope' : 'server_error', message: 'nope' } }));
+      });
+      await new Promise((resolve) => server.listen(0, resolve));
+      process.env.OPENAI_ENDPOINT = `http://localhost:${server.address().port}`;
+    });
+
+    afterEach(async function () {
+      winston.warn = originalWarn;
+      delete process.env.OPENAI_ENDPOINT;
+      await new Promise((resolve) => server.close(resolve));
+    });
+
+    it('una key rechazada deja un solo error, el del aviso', async function () {
+      status = 401;
+      await run();
+      assert.deepStrictEqual(alerts.map((a) => a.meta.evt), ['llm_key']);
+      assert.ok(warnings.some((w) => /Axios error response data/.test(w.message)));
+    });
+
+    it('otro error de OpenAI se sigue logueando como error', async function () {
+      status = 500;
+      await run();
+      assert.strictEqual(alerts.length, 1);
+      assert.match(alerts[0].message, /Axios error response data/);
+    });
   });
 
   it('un error de OpenAI que no es de la key no dispara el aviso', async function () {
