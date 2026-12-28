@@ -203,7 +203,8 @@ class DirGptTask {
         'Authorization': 'Bearer ' + key
       },
       json: json,
-      method: 'POST'
+      method: 'POST',
+      isReportedByCaller: DirGptTask.isRejectedKey
     }
     winston.debug("(DirGptTask) HttpRequest: ", HTTPREQUEST);
     
@@ -214,7 +215,7 @@ class DirGptTask {
           winston.debug("(DirGptTask) openai err: " + err.response?.data?.error?.message);
           this.logger.error("[ChatGPT Task] Completions error: ", err.response?.data?.error?.message);
           if (DirGptTask.isRejectedKey(err)) {
-            this.#alertLlmKeyProblem("rejected", err.response?.data?.error?.code);
+            this.#alertLlmKeyProblem("rejected", err.response?.data?.error);
           }
           await this.#assignAttributes(action, answer);
           // flowError se guarda siempre: Probar (en vivo) lo lee para avisar la causa.
@@ -273,14 +274,17 @@ class DirGptTask {
    * chatbot, con un límite de uno cada 10 min por mensaje). Sin la key: solo
    * el motivo y dónde mirar. El proyecto sale del contexto del log.
    */
-  #alertLlmKeyProblem(kind, code) {
+  #alertLlmKeyProblem(kind, openaiError) {
+    const { code, message } = openaiError || {};
     const motivo = kind === 'missing'
       ? 'el proyecto no tiene API key de OpenAI (ni integración openai, ni kbsettings, ni GPTKEY)'
       : 'OpenAI rechazó la API key del proyecto' + (code ? ' (' + code + ')' : '');
     winston.error('[LLM key] ' + motivo + ' - gpt_task sin respuesta. Revisar la integración openai del proyecto (la copia del proveedor 187 de PicallEx)', {
       evt: 'llm_key',
       llm_key_problem: kind,
-      project_id: this.projectId
+      project_id: this.projectId,
+      ...(code && { error_code: code }),
+      ...(message && { error_message: message.replace(/\bsk-\S+/g, 'sk-***') })
     });
   }
 

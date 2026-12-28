@@ -37,16 +37,17 @@ class HttpUtils {
         }
       })
       .catch((error) => {
+        const level = options.isReportedByCaller?.(error) ? 'warn' : 'error';
         if (error.response?.data) {
           if (typeof error.response.data === 'string') {
-            winston.error("Axios error response data: " + error.response.data);
+            winston[level]("Axios error response data: " + error.response.data);
           } else {
-            winston.error("Axios error response data: ", error.response.data);
+            winston[level]("Axios error response data: ", error.response.data);
           }
         } else if (error.response) {
-          winston.error("Axios error response: ", error.response);
+          winston[level]("Axios error response: ", error.response);
         } else {
-          winston.error("Axios error: ", error);
+          winston[level]("Axios error: ", error);
         }
         if (callback) {
           callback(error, null);
