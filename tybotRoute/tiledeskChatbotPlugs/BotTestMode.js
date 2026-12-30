@@ -180,8 +180,9 @@ class BotTestMode {
 
   notify(directive, simulation) {
     const title = directive.action && directive.action._tdActionTitle;
-    const text = `🧪 Simulado: ${simulation.label}${title ? ` (${title})` : ''}.`
-      + (simulation.terminal ? ' La prueba termina acá.' : '');
+    // Italics on WhatsApp, as every notice of the test: it is not the bot who says it.
+    const text = `_Simulado: ${simulation.label}${title ? ` (${title})` : ''}.`
+      + (simulation.terminal ? ' El flujo termina acá._' : '_');
     const reply = {
       name: Directives.REPLY,
       action: {

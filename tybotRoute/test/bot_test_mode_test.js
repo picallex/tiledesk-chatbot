@@ -89,7 +89,7 @@ describe('Bot test mode', function () {
   it('simulates a write to a third party, tells the tester and follows the success branch', async function () {
     await run([request('POST', `${external.url}/orders`, { trueIntent: '#ok', falseIntent: '#ko', _tdActionTitle: 'Crear pedido' })]);
     assert.deepStrictEqual(external.hits, []);
-    assert.match(texts()[0], /Simulado: haría una petición POST a localhost:\d+ \(Crear pedido\)/);
+    assert.match(texts()[0], /^_Simulado: haría una petición POST a localhost:\d+ \(Crear pedido\)\._$/);
     assert.strictEqual(params.status, 200);
     assert.deepStrictEqual(jumps.map((jump) => jump.text), ['/#ok']);
   });
@@ -117,7 +117,7 @@ describe('Bot test mode', function () {
       request('POST', `${external.url}/v1/api/bots/leads`),
     ]);
     assert.deepStrictEqual(external.hits.map((hit) => `${hit.method} ${hit.url}`), ['GET /v1/api/leads/1', `POST ${agent}`]);
-    assert.deepStrictEqual(texts(), ['🧪 Simulado: crearía un lead.']);
+    assert.deepStrictEqual(texts(), ['_Simulado: crearía un lead._']);
   });
 
   it('decides on the url with its variables filled', async function () {
@@ -133,7 +133,7 @@ describe('Bot test mode', function () {
 
   it('ends the test when the bot hands over the conversation', async function () {
     await run([{ _tdActionType: 'agent' }, { _tdActionType: 'reply', text: 'never sent', attributes: {} }]);
-    assert.deepStrictEqual(texts(), ['🧪 Simulado: pasaría la conversación a un agente. La prueba termina acá.']);
+    assert.deepStrictEqual(texts(), ['_Simulado: pasaría la conversación a un agente. El flujo termina acá._']);
     assert.strictEqual(tiledesk.hits[0].body.attributes.botTest.ended, true);
   });
 
@@ -146,7 +146,7 @@ describe('Bot test mode', function () {
     await run(effects.map((name) => ({ _tdActionType: name, url: `${external.url}/x`, assignResultTo: 'r' })));
     assert.deepStrictEqual(external.hits, []);
     assert.strictEqual(texts().length, effects.length);
-    assert.ok(texts().every((text) => text.startsWith('🧪 Simulado: ')));
+    assert.ok(texts().every((text) => /^_Simulado: .+_$/.test(text)));
     assert.ok(tiledesk.hits.every((hit) => hit.url === `/${PROJECT_ID}/requests/${REQUEST_ID}/messages`));
   });
 
