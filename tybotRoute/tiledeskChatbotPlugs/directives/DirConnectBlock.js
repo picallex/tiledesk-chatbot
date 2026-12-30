@@ -3,6 +3,7 @@ let https = require("https");
 const { v4: uuidv4 } = require('uuid');
 const winston = require('../../utils/winston');
 const tilebotService = require('../../services/TilebotService');
+const { carryBotTest } = require('../BotTestMark');
 
 class DirConnectBlock {
   constructor(context) {
@@ -56,10 +57,10 @@ class DirConnectBlock {
         "recipient": requestId,
         "text": intent_command,
         "id_project": projectId,
-        "request": {
+        "request": carryBotTest(this.supportRequest, {
           "request_id": requestId,
           "id_project": projectId
-        }
+        })
       },
       "token": this.token
     }
